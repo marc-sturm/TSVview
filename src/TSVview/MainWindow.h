@@ -54,6 +54,7 @@ public slots:
 	QString fileNameLabel();
 	void histogram();
 	void basicStatistics();
+	void countOccurrences();
 	void scatterPlot();
 	void scatterPlotColorColumn();
 	void dataPlot();

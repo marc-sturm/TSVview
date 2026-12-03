@@ -10,6 +10,9 @@
 #include <QMimeData>
 #include <QWindow>
 #include <QTextBrowser>
+#include <QPlainTextEdit>
+#include <QMap>
+#include <algorithm>
 #include "MainWindow.h"
 #include "TextImportPreview.h"
 #include "StatisticsSummaryWidget.h"
@@ -491,6 +494,8 @@ void MainWindow::tableContextMenu(QPoint point)
 		//statistics
 		QAction* action = main_menu->addAction("Basic statistics", this, SLOT(basicStatistics()));
 		action->setEnabled(counts.all==1 && counts.numeric==1);
+		action = main_menu->addAction("Count occurances", this, SLOT(countOccurrences()));
+		action->setEnabled(counts.all==1);
 
 		//plots
 		QMenu* menu = main_menu->addMenu("Plots");
@@ -578,6 +583,47 @@ void MainWindow::basicStatistics()
 	StatisticsSummaryWidget* stats = new StatisticsSummaryWidget();
 	stats->setData(data_.numericColumn(index).statistics(data_.getRowFilter()));
 	auto dlg = GUIHelper::createDialog(stats, "Basic statistics of '" + data_.column(index).headerOrIndex(index) + fileNameLabel());
+	dlg->exec();
+}
+
+void MainWindow::countOccurrences()
+{
+	int index = ui_.grid->selectedColumns().at(0);
+	const BaseColumn& column = data_.column(index);
+	QBitArray row_filter = data_.getRowFilter();
+	QMap<QString, int> counts;
+
+	for (int row = 0; row < column.count(); ++row)
+	{
+		if (!row_filter.testBit(row)) continue;
+		++counts[column.string(row)];
+	}
+
+	QList<QPair<QString, int> > sorted_counts;
+	for (QMap<QString, int>::const_iterator it = counts.constBegin(); it != counts.constEnd(); ++it)
+	{
+		sorted_counts.append(qMakePair(it.key(), it.value()));
+	}
+	std::sort(sorted_counts.begin(), sorted_counts.end(),
+		[](const QPair<QString, int>& left, const QPair<QString, int>& right)
+		{
+			if (left.second != right.second) return left.second > right.second;
+			return left.first < right.first;
+		});
+
+	QStringList lines;
+	lines << "#value\tcount";
+	for (const QPair<QString, int>& entry : sorted_counts)
+	{
+		lines << entry.first + "\t" + QString::number(entry.second);
+	}
+
+	QPlainTextEdit* text = new QPlainTextEdit();
+	text->setReadOnly(true);
+	text->setLineWrapMode(QPlainTextEdit::NoWrap);
+	text->setPlainText(lines.join("\n"));
+	text->setMinimumSize(500, 400);
+	auto dlg = GUIHelper::createDialog(text, "Count occurances of " + column.headerOrIndex(index));
 	dlg->exec();
 }
 
